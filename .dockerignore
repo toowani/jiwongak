@@ -1,0 +1,5 @@
+out/
+fixtures/
+__pycache__/
+*.ics
+.venv/

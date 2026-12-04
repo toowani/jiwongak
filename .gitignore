@@ -1,0 +1,7 @@
+.venv/
+out/
+fixtures/
+__pycache__/
+*.ics
+작업메모.md
+.DS_Store
