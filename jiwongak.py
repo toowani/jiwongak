@@ -156,8 +156,12 @@ def judge(x, text, profile, today):
         if not d["time"]:
             dl["state"] += " · 마감 시각 미표기"
     conflicts = [c for c in x["conflicts"] if len(c["quotes"]) >= 2 and all(found(q, text) for q in c["quotes"])]
+    # 원문이 '이미 마감됐다'고 공지하면 날짜보다 그 문장이 우선(선착순 조기 마감 등)
+    closed = re.findall(r"[^.\n]*(?:신청|접수|모집)[^.\n]*마감(?:되었|됐)[^.\n]*[.]?", text)
     if not d["date"] and not rows:  # 로그인 화면·빈 페이지 등: 공고 내용이 없음
         verdict = "읽지 못함"
+    elif closed:
+        verdict = "신청 마감됨(원문 공지)"
     elif dl["state"].startswith("마감 지남"):
         verdict = "마감 지남"
     elif any(r["state"] == NO for r in rows):
@@ -171,7 +175,7 @@ def judge(x, text, profile, today):
             "first_come": x["first_come"]["value"] and found(x["first_come"]["quote"], text),
             "rows": rows, "submissions": keep(x["submissions"]), "events": keep(x["events"]),
             "period": x["period"] if found(x["period"]["quote"], text) else {"start": "", "end": "", "quote": ""},
-            "watch": keep(x["watch"]), "conflicts": conflicts}
+            "watch": keep(x["watch"]), "conflicts": conflicts, "closed": [c.strip() for c in closed[:2]]}
 
 
 def overlaps(results):
@@ -195,6 +199,9 @@ def report(results, today):
         if not r["verdict"].startswith("지원 가능"):
             why = [x for x in r["rows"] if x["state"] == NO]
             out += [f"- 이유: {w['cond']} — \"{w['quote']}\"" for w in why]
+            out += [f"- 원문 공지: \"{c}\"" for c in r.get("closed", [])]
+            if r.get("closed"):
+                out += ["- 이미 신청한 사람의 이후 일정:"] + [f"  - {e['date']} {e['time']} {e['name']}".rstrip() for e in sorted(r["events"], key=lambda e: e["date"] + e["time"])]
             continue
         out += ["", "| 자격 | 판정 | 근거 |", "|---|---|---|"]
         out += [f"| {x['cond']} | {x['state']} ({x['why']}) | \"{x['quote']}\" |" for x in r["rows"]]
@@ -310,6 +317,7 @@ def self_test():
     assert "DTSTART;TZID=Asia/Seoul:20261211T150000" in cal and cal.count("BEGIN:VEVENT") == 2
     empty = {**x, "deadline": {"date": "", "time": "", "quote": ""}, "conditions": [], "conflicts": []}
     assert judge(empty, "로그인", p3, date(2026, 12, 1))["verdict"] == "읽지 못함"
+    assert judge(x, text + "\n참가 신청이 마감되었습니다.", p4, date(2026, 12, 1))["verdict"] == "신청 마감됨(원문 공지)"
     print("self-test ok")
 
 
