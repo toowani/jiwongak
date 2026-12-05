@@ -52,6 +52,16 @@ def judge_one(c, p):
     return CHECK, "알 수 없는 조건"
 
 
+def closed_notices(text):
+    """원문의 '이미 마감됐다' 공지 문장들. 줄바꿈 없는 페이지 글도 있어 '마감되었' 앞 60자에서 문장 경계로 자른다."""
+    out = []
+    for m in re.finditer(r"마감(?:되었|됐)[^.\n]{0,6}[.]?", text):
+        head = re.split(r"[.\n\]]|- ", text[max(0, m.start() - 60):m.start()])[-1]
+        if re.search("신청|접수|모집", head):
+            out.append((head + m.group()).strip())
+    return out
+
+
 def judge(x, text, profile, today):
     """뽑은 항목 → 판정 결과(dict). 근거 문장이 원문에 없으면 그 항목은 '확인 필요'로 내린다."""
     rows = []
@@ -71,7 +81,7 @@ def judge(x, text, profile, today):
             dl["state"] += " · 마감 시각 미표기"
     conflicts = [c for c in x["conflicts"] if len(c["quotes"]) >= 2 and all(found(q, text) for q in c["quotes"])]
     # 원문이 '이미 마감됐다'고 공지하면 날짜보다 그 문장이 우선(선착순 조기 마감 등)
-    closed = re.findall(r"[^.\n]*(?:신청|접수|모집)[^.\n]*마감(?:되었|됐)[^.\n]*[.]?", text)
+    closed = closed_notices(text)
     if not d["date"] and not rows:  # 로그인 화면·빈 페이지 등: 공고 내용이 없음
         verdict = "읽지 못함"
     elif closed:
