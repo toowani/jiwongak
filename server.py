@@ -16,8 +16,25 @@ def keep(text, links):
     TEXTS[nid] = text
     if len(TEXTS) > 500:
         TEXTS.pop(next(iter(TEXTS)))
-    return {"notice_id": nid, "chars": len(text), "text": text[:60000],
-            "links": [f"{a} → {h}" for a, h in links]}
+    return {"notice_id": nid, **chunk(nid, 0), "links": [f"{a} → {h}" for a, h in links]}
+
+
+CHUNK = 6000  # 빌더가 긴 도구 결과를 잘라서 나눠 준다
+
+
+def chunk(nid, start):
+    text = TEXTS[nid]
+    end = min(start + CHUNK, len(text))
+    return {"chars": len(text), "text": text[start:end],
+            "next_start": end if end < len(text) else None}
+
+
+@mcp.tool()
+def read_notice(notice_id: str, start: int) -> dict:
+    """보관된 원문의 다음 부분을 읽는다. next_start가 null이 될 때까지 불러 원문을 끝까지 읽는다."""
+    if notice_id not in TEXTS:
+        return {"error": "원문을 찾지 못했어요. fetch_notice부터 다시 하세요."}
+    return chunk(notice_id, max(0, start))
 
 
 @mcp.tool()

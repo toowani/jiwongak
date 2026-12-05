@@ -41,6 +41,7 @@
 |---|---|
 | `fetch_notice(urls)` | 공고 페이지를 읽어 원문을 보관합니다. 한 공고의 여러 페이지를 합칠 수 있습니다 |
 | `save_notice_text(text)` | 붙여 넣은 공고 본문을 보관합니다 |
+| `read_notice(notice_id, start)` | 긴 원문을 6천 자씩 이어 읽습니다 |
 | `judge_notices(notices, profile, today)` | 뽑은 항목을 원문과 맞춰 보고 판정해, 결과표(마크다운)와 .ics를 돌려줍니다 |
 
 ## 직접 실행하기
