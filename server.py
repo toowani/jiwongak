@@ -1,62 +1,30 @@
 # 지원각 MCP 서버 (Streamable HTTP, 포트 8000, 경로 /mcp)
-# 빌더의 에이전트 카드가 부르는 도구. 항목 뽑기는 빌더 모델이 하고, 원문 보관·근거 확인·판정은 여기 코드가 한다.
+# 빌더의 에이전트 카드가 부르는 도구. 페이지 읽기는 빌더 URL 도구, 항목 뽑기는 빌더 모델이 하고, 원문 보관·근거 확인·판정은 여기 코드가 한다.
+# 외부 네트워크 요청을 하지 않는다.
 import json, re, uuid
 from datetime import date, datetime, timedelta, timezone
 from typing import Annotated
 from pydantic import BaseModel, Field
 from mcp.server.fastmcp import FastMCP
-import jiwongak as J
+import rules as J
 
 mcp = FastMCP("jiwongak", host="0.0.0.0", port=8000, stateless_http=True, json_response=True)
 TEXTS = {}  # shortcut: 컨테이너 메모리에 원문 보관(재시작하면 사라짐), 자원 수 1개일 때만 맞음. 여러 개로 늘리면 외부 저장소로
 
 
-def keep(text, links):
+def keep(text):
     nid = uuid.uuid4().hex[:12]
     TEXTS[nid] = text
     if len(TEXTS) > 500:
         TEXTS.pop(next(iter(TEXTS)))
-    return {"notice_id": nid, **chunk(nid, 0), "links": [f"{a} → {h}" for a, h in links]}
-
-
-CHUNK = 6000  # 빌더가 긴 도구 결과를 잘라서 나눠 준다
-
-
-def chunk(nid, start):
-    text = TEXTS[nid]
-    end = min(start + CHUNK, len(text))
-    return {"chars": len(text), "text": text[start:end],
-            "next_start": end if end < len(text) else None}
+    return {"notice_id": nid, "chars": len(text)}
 
 
 @mcp.tool()
-def read_notice(notice_id: str, start: int) -> dict:
-    """보관된 원문의 다음 부분을 읽는다. next_start가 null이 될 때까지 불러 원문을 끝까지 읽는다."""
-    if notice_id not in TEXTS:
-        return {"error": "원문을 찾지 못했어요. fetch_notice부터 다시 하세요."}
-    return chunk(notice_id, max(0, start))
-
-
-@mcp.tool()
-def fetch_notice(urls: Annotated[list[str], Field(description="같은 공고의 페이지 주소들. 소개·규칙 탭처럼 한 공고가 여러 페이지면 모두 넣는다")]) -> dict:
-    """공고 페이지를 읽어 원문을 보관하고 notice_id·본문·링크를 돌려준다.
-    여러 주소를 넣으면 한 공고로 합친다(페이지끼리 서로 다른 말을 잡기 위해).
-    본문이 비었거나 로그인 화면이면 사용자에게 공고 본문을 붙여 넣어 달라고 한다. 읽지 못한 내용은 지어내지 않는다."""
-    parts, links = [], []
-    for i, u in enumerate(urls):
-        try:
-            t, ls = J.fetch(u)
-        except Exception as e:  # 없는 주소·차단 등
-            return {"error": f"{u} 를 읽지 못했어요({type(e).__name__}). 공고 본문을 붙여 넣어 달라고 하세요."}
-        parts.append(f"[페이지 {i + 1}: {u}]\n{t}")
-        links += ls
-    return keep("\n\n".join(parts), links)
-
-
-@mcp.tool()
-def save_notice_text(text: Annotated[str, Field(description="사용자가 붙여 넣은 공고 본문 전체(고치지 말 것)")]) -> dict:
-    """사용자가 붙여 넣은 공고 본문을 보관하고 notice_id를 돌려준다."""
-    return keep(text, [])
+def save_notice_text(text: Annotated[str, Field(description="공고 원문 전체. URL 도구로 읽은 페이지 본문이나 사용자가 붙여 넣은 본문을 고치지 말고 그대로. 한 공고의 여러 페이지는 이어 붙여 한 번에")]) -> dict:
+    """공고 원문을 보관하고 notice_id를 돌려준다. 근거 문장 확인은 이 원문을 기준으로 한다.
+    이 서버는 외부로 요청을 보내지 않는다(페이지 읽기는 빌더의 URL 도구가 한다)."""
+    return keep(text)
 
 
 Q = Annotated[str, Field(description="원문에서 그대로 복사한 한 문장(또는 표의 한 줄). 고쳐 쓰지 말 것")]
@@ -111,7 +79,7 @@ class Conflict(BaseModel):
 
 
 class Extraction(BaseModel):
-    notice_id: Annotated[str, Field(description="fetch_notice 또는 save_notice_text가 준 notice_id")]
+    notice_id: Annotated[str, Field(description="save_notice_text가 준 notice_id")]
     title: str
     organizer: str
     original_url: Annotated[str, Field(description="모음·요약 글이면 주최 측 원문 주소, 원문 자체면 \"\"")]
@@ -153,7 +121,7 @@ def judge_notices(
         results.append(J.judge(x, text, prof, day))
     rep = J.report(results, day)
     if missing:
-        rep += "\n\n⚠ 원문을 찾지 못해 판정하지 않은 공고: " + ", ".join(missing) + " (fetch_notice부터 다시)"
+        rep += "\n\n⚠ 원문을 찾지 못해 판정하지 않은 공고: " + ", ".join(missing) + " (save_notice_text부터 다시)"
     return {"report": rep, "ics": J.ics(results) if results else "", "today": str(day)}
 
 
