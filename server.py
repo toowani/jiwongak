@@ -63,7 +63,7 @@ Q = Annotated[str, Field(description="원문에서 그대로 복사한 한 문�
 
 
 class Deadline(BaseModel):
-    date: Annotated[str, Field(description="지원 최종 마감 YYYY-MM-DD. 신청·제출 마감이 다르면 늦은 쪽. 없으면 \"\"")]
+    date: Annotated[str, Field(description="새로 지원하는 사람의 마감(신청 마감) YYYY-MM-DD. 신청 뒤 따로 있는 제출 마감은 events로. 조기 마감 공지가 있으면 그 날짜. 없으면 \"\"")]
     time: Annotated[str, Field(description="HH:MM, 없으면 \"\"")]
     quote: Q
 
