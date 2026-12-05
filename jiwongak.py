@@ -172,6 +172,9 @@ def self_test():
     empty = {**x, "deadline": {"date": "", "time": "", "quote": ""}, "conditions": [], "conflicts": []}
     assert judge(empty, "로그인", p3, date(2026, 12, 1))["verdict"] == "읽지 못함"
     assert judge(x, text + "\n참가 신청이 마감되었습니다.", p4, date(2026, 12, 1))["verdict"] == "신청 마감됨(원문 공지)"
+    assert ics([judge(x, text, p4, date(2026, 12, 16))]) == ""  # 마감 지남 → 넣을 일정 없음 → 빈 캘린더 안 만듦
+    nod = judge({**x, "deadline": {"date": "", "time": "", "quote": ""}}, text, p4, date(2026, 12, 1))
+    assert "날짜가 적혀 있지 않음" in report([nod], date(2026, 12, 1))  # 상시 모집은 날짜 없음으로 표시
     print("self-test ok")
 
 

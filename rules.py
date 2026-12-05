@@ -116,7 +116,8 @@ def report(results, today):
     for r in order:
         d = r["deadline"]
         out += ["", f"## {r['title']} — **{r['verdict']}**",
-                f"- 마감: {d['date']} {d['time']} ({d['state']}){' · 선착순, 일찍 끝날 수 있음' if r['first_come'] else ''}"]
+                ("- 마감: " + (f"{d['date']} {d['time']} ({d['state']})" if d["date"] else "날짜가 적혀 있지 않음(상시 모집·채용 시 마감일 수 있음, 원문 확인)")
+                 + (" · 선착순·채용 시 마감이라 일찍 끝날 수 있음" if r["first_come"] else ""))]
         if r["verdict"] == "읽지 못함":
             out += ["- 공고 내용을 찾지 못했어요(로그인이 필요한 페이지일 수 있어요). 공고 본문을 붙여 넣어 주세요. 읽지 못한 내용은 판정하지 않아요."]
             continue
@@ -160,4 +161,6 @@ def ics(results):
         items += [(f"{r['title']} {e['name']}", e["date"], e["time"]) for e in r["events"] if re.fullmatch(r"\d{4}-\d{2}-\d{2}", e["date"])]
         for j, (n, d, t) in enumerate(items):
             lines += ["BEGIN:VEVENT", f"UID:jiwongak-{i}-{j}@local"] + ev(n, d, t) + ["END:VEVENT"]
+    if len(lines) == 3:  # 넣을 일정이 없으면 빈 캘린더 파일을 만들지 않는다
+        return ""
     return "\r\n".join(lines + ["END:VCALENDAR"]) + "\r\n"
